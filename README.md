@@ -21,7 +21,7 @@ Run `build.cmd`. It produces `bin\TransparentTaskbar.exe` and `bin\TransparentTa
 
 The exe loads `TransparentTaskbarTAP.dll` into `explorer.exe` through XAML diagnostics (`InitializeXamlDiagnosticsEx`), which is the same mechanism TranslucentTB and Windhawk use.
 
-The DLL sets the opacity of the taskbar's `BackgroundFill` and `BackgroundStroke` rectangles to 0, which keeps the taskbar clickable. It also watches the exe's process: when that process ends for any reason, including a crash or being killed, the DLL restores the rectangles. If Explorer restarts, the exe attaches to the new Explorer.
+The DLL sets the opacity of the taskbar's `BackgroundFill` and `BackgroundStroke` rectangles to 0, which keeps the taskbar clickable. The window previews you get when hovering over a taskbar button use the same rectangles, so the DLL gives them a see-through dark tint (`HoverFlyoutBackground`, light in light mode) to keep their titles readable. Windows won't blur behind these previews, so it's a tint, not frosted glass. It also watches the exe's process: when that process ends for any reason, including a crash or being killed, the DLL restores the rectangles. If Explorer restarts, the exe attaches to the new Explorer.
 
 ## Limits
 

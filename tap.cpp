@@ -11,6 +11,7 @@
 #include <winrt/Windows.Foundation.h>
 #include <winrt/Windows.System.h>
 #include <winrt/Windows.UI.Xaml.h>
+#include <winrt/Windows.UI.Xaml.Controls.h>
 #include <winrt/Windows.UI.Xaml.Media.h>
 #include "clsid.h"
 
@@ -73,11 +74,17 @@ struct Tap : implements<Tap, IObjectWithSite, IVisualTreeServiceCallback2, non_a
     }
 
     HRESULT STDMETHODCALLTYPE OnVisualTreeChange(ParentChildRelation, VisualElement e, VisualMutationType type) noexcept override try {
-        if (type != Add || !e.Type || !e.Name || wcscmp(e.Type, L"Windows.UI.Xaml.Shapes.Rectangle") ||
-            (wcscmp(e.Name, L"BackgroundFill") && wcscmp(e.Name, L"BackgroundStroke")))
+        if (type != Add || !e.Type || !e.Name) return S_OK;
+        bool preview = !wcscmp(e.Type, L"Windows.UI.Xaml.Controls.Border") && !wcscmp(e.Name, L"HoverFlyoutBackground");
+        if (!preview && (wcscmp(e.Type, L"Windows.UI.Xaml.Shapes.Rectangle") ||
+                         (wcscmp(e.Name, L"BackgroundFill") && wcscmp(e.Name, L"BackgroundStroke"))))
             return S_OK;
         wf::IInspectable obj;
         check_hresult(diag->GetIInspectableFromHandle(e.Handle, reinterpret_cast<::IInspectable**>(put_abi(obj))));
+        if (preview) {
+            Tint(obj.as<Controls::Border>());
+            return S_OK;
+        }
         auto el = obj.as<FrameworkElement>();
         if (InTaskbarBackground(el)) {
             Hide(el);
@@ -114,6 +121,17 @@ struct Tap : implements<Tap, IObjectWithSite, IVisualTreeServiceCallback2, non_a
             } catch (...) {}
         });
         hidden.push_back({make_weak(el), original, token, DispatcherQueue::GetForCurrentThread()});
+    }
+
+    // The hover preview's background is a TaskbarBackground too, so Hide clears it; this puts a see-through tint behind it
+    // so its title stays readable. No blur: a HostBackdrop AcrylicBrush only draws its solid fallback color in this popup.
+    // Not restored: once Restore shows the preview's own fill again it covers this, and the preview is rebuilt on every hover.
+    void Tint(Controls::Border const& border) {
+        std::lock_guard guard(lock);
+        if (stopped) return;
+        border.Background(Media::SolidColorBrush(border.ActualTheme() == ElementTheme::Light
+                                                     ? winrt::Windows::UI::Color{0xA6, 0xFC, 0xFC, 0xFC}
+                                                     : winrt::Windows::UI::Color{0xA6, 0x2C, 0x2C, 0x2C}));  // 65% opaque
     }
 
     void Restore() {
